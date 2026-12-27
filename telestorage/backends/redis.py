@@ -9,9 +9,17 @@ import logging
 import json
 import base64
 import time
-import redis
 import pickle
 from enum import Enum
+
+try:
+    import redis
+except ModuleNotFoundError as exc:
+    if exc.name != "redis":
+        raise
+    raise ImportError('Install the Redis backend with pip install "telestorage[redis]".') from exc
+
+__all__ = ["RedisSession", "PackFunction", "UnpackFunction"]
 
 
 class PackFunction(Enum):

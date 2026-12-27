@@ -1,8 +1,8 @@
-# Telethon Redis session
+# Telethon session storage
 
-A Redis-backed session implementation for [Telethon](https://github.com/LonamiWebs/Telethon).
+Optional session storage backends for [Telethon](https://github.com/LonamiWebs/Telethon).
 
-Multiple accounts can share a Redis database; each account uses a distinct session name.
+Redis is the available backend. Multiple accounts can share a Redis database; each account uses a distinct session name.
 
 
 ## Setup
@@ -14,7 +14,7 @@ which was [removed in Python 3.13](https://docs.python.org/3.13/library/imghdr.h
 Version 1.31.0 provides the required session APIs without that dependency.
 
 ```sh
-uv sync --locked
+uv sync --locked --extra redis
 ```
 
 This installs this checkout and its development dependencies into `.venv`.
@@ -24,10 +24,10 @@ dependencies, regenerate `uv.lock` with `uv lock`.
 To install this package from PyPI in another uv-managed service:
 
 ```sh
-uv add telethon-redis
+uv add "telestorage[redis]"
 ```
 
-## Usage
+## Redis usage
 
 Provide `REDIS_URL`, `TELEGRAM_API_ID`, and `TELEGRAM_API_HASH` through your
 environment or secret manager. Use a stable, unique session name for each account.
@@ -37,7 +37,7 @@ import os
 
 import redis
 from telethon import TelegramClient
-from teleredis import RedisSession
+from telestorage.backends.redis import RedisSession
 
 connection = redis.Redis.from_url(os.environ["REDIS_URL"], decode_responses=False)
 session = RedisSession("account_name", connection)
@@ -66,7 +66,7 @@ lookups use one `MGET` per lookup for the possible user, chat, and channel entit
 keys instead of scanning all entities. When IDs overlap, lookup prefers user,
 then chat, then channel. Exact-ID lookups use one `GET`.
 
-**Existing accounts must be migrated before deploying this version.** Startup
+**Accounts created before active-DC pointers were introduced must be migrated before deployment.** Startup
 never discovers old records or repairs pointers automatically:
 
 - A missing pointer means a new, unauthenticated session.
@@ -79,7 +79,7 @@ incremental `SCAN` but is never called while loading a session.
 
 ## Migrate existing sessions
 
-Run from the repository root after `uv sync --locked`.
+Run from the repository root after `uv sync --locked --extra redis`.
 
 1. **Back up Redis and verify your restore procedure.** Stop every client writing
    this session hive, including supervisors, workers, and login services. Keep
@@ -95,7 +95,7 @@ Run from the repository root after `uv sync --locked`.
 3. Preview the migration. Without `--apply`, nothing is written:
 
    ```sh
-   uv run --locked python scripts/migrate_active_dc.py
+   uv run --locked --extra redis python scripts/migrate_active_dc.py
    ```
 
    The command traverses the database once with incremental `SCAN`, fetching only
@@ -119,15 +119,15 @@ Run from the repository root after `uv sync --locked`.
    pointers, so review the preview:
 
    ```sh
-   uv run --locked python scripts/migrate_active_dc.py --dc-map active-dcs.json
+   uv run --locked --extra redis python scripts/migrate_active_dc.py --dc-map active-dcs.json
    ```
 
 5. Apply the reviewed plan:
 
    ```sh
-   uv run --locked python scripts/migrate_active_dc.py --apply
+   uv run --locked --extra redis python scripts/migrate_active_dc.py --apply
    # If explicit choices were required:
-   uv run --locked python scripts/migrate_active_dc.py --dc-map active-dcs.json --apply
+   uv run --locked --extra redis python scripts/migrate_active_dc.py --dc-map active-dcs.json --apply
    ```
 
    Only active-DC pointers are written, in one atomic `MSET`. Authentication keys,
@@ -147,12 +147,12 @@ The default format is JSON.
 ## Development
 
 ```sh
-uv run --locked python -m unittest discover -s tests -v
+uv run --locked --extra redis python -m unittest discover -s tests -v
 uv build
 ```
 
 Package metadata and dependencies live in `pyproject.toml`; `uv.lock` records the
-resolved environment. The package version comes from `teleredis/__init__.py`.
+resolved environment. The package version comes from `telestorage/__init__.py`.
 
 ## Credits
 

@@ -6,7 +6,7 @@ import fakeredis
 from telethon.crypto import AuthKey
 from telethon.tl.types import InputPeerChannel, InputPeerChat, InputPeerUser
 
-from teleredis import PackFunction, RedisSession, UnpackFunction
+from telestorage.backends.redis import PackFunction, RedisSession, UnpackFunction
 from scripts.migrate_active_dc import build_plan
 
 
